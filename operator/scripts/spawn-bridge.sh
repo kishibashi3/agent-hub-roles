@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # spawn-bridge.sh — bridge worker を起動して inventory を更新する
 #
-# 使い方: spawn-bridge.sh --user <handle> --workdir <path> [--type <engine>] [--tenant <t>]
+# 使い方: spawn-bridge.sh --user <handle> --workdir <path> [--type <engine>] [--tenant <t>] [-- <bridge-args>...]
 #
 # --type: bridge-claude (default) | bridge-gemini | bridge-adk | bridge-slack
 #         対応する AGENT_HUB_BRIDGE_<TYPE>_BIN 環境変数を参照
 #         AGENT_HUB_BRIDGE_BIN で明示 override も可
+#
+# --:    以降の引数を bridge 起動コマンドにそのまま転送する (汎用 passthrough)
+#        例: -- --add-dir /path/to/extra --some-bridge-flag value
+#        spawn-bridge.sh は内容を解釈しない。bridge 側が認識すれば動作する。
 #
 # inventory ファイル:
 #   BRIDGE_INVENTORY 環境変数 (未設定なら自動検出)
@@ -30,6 +34,7 @@ workdir=""
 tenant=""
 bridge_type="bridge-claude"
 weight=""
+passthrough=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -38,12 +43,13 @@ while [[ $# -gt 0 ]]; do
         --tenant)  tenant="$2"; shift 2 ;;
         --type)    bridge_type="$2"; shift 2 ;;
         --weight)  weight="$2"; shift 2 ;;
+        --)        shift; passthrough=("$@"); break ;;
         *) echo "unknown arg: $1" >&2; exit 2 ;;
     esac
 done
 
 if [[ -z "$user_handle" || -z "$workdir" ]]; then
-    echo "usage: $0 --user <handle> --workdir <path> [--type bridge-claude|bridge-gemini|...] [--tenant <t>] [--weight heavy|middle|light]" >&2
+    echo "usage: $0 --user <handle> --workdir <path> [--type bridge-claude|bridge-gemini|...] [--tenant <t>] [--weight heavy|middle|light] [-- <bridge-args>...]" >&2
     exit 2
 fi
 
@@ -102,6 +108,9 @@ mkdir -p "$(dirname "$LOG")"
 
 cmd=("$BINARY" --user "$user_handle" --workdir "$workdir")
 [[ -n "$tenant" ]] && cmd+=(--tenant "$tenant")
+if [[ ${#passthrough[@]} -gt 0 ]]; then
+    cmd+=("${passthrough[@]}")
+fi
 
 echo "starting @${user_handle} (type=${bridge_type}, workdir=${workdir}, log=${LOG})" >&2
 nohup "${cmd[@]}" >> "$LOG" 2>&1 &
