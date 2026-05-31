@@ -1,6 +1,7 @@
 {
   "ignorePatterns": [
     { "pattern": "^https://github.com/kishibashi3/" },
+    { "pattern": "^https://github\\.com/<your-org>/" },
     { "pattern": "^https://agent-hub-ki.fly.dev/" },
     { "pattern": "^https?://localhost" },
     { "pattern": "^https://note\\.com/" },
