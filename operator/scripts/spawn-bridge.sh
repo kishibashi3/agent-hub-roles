@@ -43,7 +43,7 @@ fi
 # weight → ANTHROPIC_MODEL 解決
 # env var AGENT_HUB_BRIDGE_MODEL_{HEAVY,MIDDLE,LIGHT} でオーバーライド可能
 if [[ -n "$weight" ]]; then
-    weight_upper="${weight^^}"
+    weight_upper=$(echo "$weight" | tr '[:lower:]' '[:upper:]')
     model_env_var="AGENT_HUB_BRIDGE_MODEL_${weight_upper}"
     resolved_model="${!model_env_var:-}"
     if [[ -z "$resolved_model" ]]; then
@@ -64,7 +64,7 @@ if [[ -n "${AGENT_HUB_BRIDGE_BIN:-}" ]]; then
 else
     # --type から env var 名を導出: bridge-claude → AGENT_HUB_BRIDGE_CLAUDE_BIN
     type_upper="${bridge_type//-/_}"
-    type_upper="${type_upper^^}"
+    type_upper=$(echo "$type_upper" | tr '[:lower:]' '[:upper:]')
     env_var="AGENT_HUB_${type_upper}_BIN"
     bin_path="${!env_var:-}"
 
@@ -109,8 +109,8 @@ if [[ -f "$BRIDGE_INVENTORY" ]]; then
     NOW=$(date '+%Y-%m-%d %H:%M')
     TENANT_LABEL="${tenant:-default}"
 
-    sed -i "/^| handle | tenant/a | \`@${user_handle}\` | \`${TENANT_LABEL}\` | \`${workdir}\` | \`${LOG}\` | — | ${PID} | ${NOW} | this session |" "$BRIDGE_INVENTORY"
-    sed -i "/^新しいエントリを上に追加/a - ${NOW} — **start** \`@${user_handle}\` (tenant=${TENANT_LABEL}, workdir=${workdir}, type=${bridge_type}) — pid=${PID}" "$BRIDGE_INVENTORY"
+    sed -i.bak "/^| handle | tenant/a | \`@${user_handle}\` | \`${TENANT_LABEL}\` | \`${workdir}\` | \`${LOG}\` | — | ${PID} | ${NOW} | this session |" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
+    sed -i.bak "/^新しいエントリを上に追加/a - ${NOW} — **start** \`@${user_handle}\` (tenant=${TENANT_LABEL}, workdir=${workdir}, type=${bridge_type}) — pid=${PID}" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
 
     echo "inventory updated: $BRIDGE_INVENTORY" >&2
 fi
