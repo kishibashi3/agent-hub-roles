@@ -47,6 +47,12 @@ if [[ -z "$user_handle" || -z "$workdir" ]]; then
     exit 2
 fi
 
+# user_handle をディレクトリコンポーネントとして使うため path traversal を防ぐ
+if [[ ! "$user_handle" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+    echo "error: invalid --user handle: '${user_handle}' (must match ^[a-zA-Z0-9_-]+\$)" >&2
+    exit 2
+fi
+
 # weight → ANTHROPIC_MODEL 解決
 # env var AGENT_HUB_BRIDGE_MODEL_{HEAVY,MIDDLE,LIGHT} でオーバーライド可能
 if [[ -n "$weight" ]]; then
@@ -87,7 +93,7 @@ fi
 
 # ログ出力先: $BRIDGE_LOG_DIR/<handle>/YYYYMMDD-HHMMSS.log
 # Policy #1 Option B: optional-with-documented-default (ヘッダ "未設定なら ~/.agent-hub/logs" 参照)
-if [[ -z "${BRIDGE_LOG_DIR-}" ]]; then
+if [[ -z "${BRIDGE_LOG_DIR:-}" ]]; then
     BRIDGE_LOG_DIR="$HOME/.agent-hub/logs"
 fi
 LOG="${BRIDGE_LOG_DIR}/${user_handle}/$(date +%Y%m%d-%H%M%S).log"
