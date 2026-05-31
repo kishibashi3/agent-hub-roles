@@ -92,6 +92,9 @@ nohup "${cmd[@]}" >> "$LOG" 2>&1 &
 PID=$!
 
 # listening on inbox を待つ (デフォルト 30 秒、SPAWN_TIMEOUT_S env で上書き可)
+# Policy #1 Option B: optional-with-documented-default
+#   未設定時は 30 秒を使う (ヘッダ "未設定なら 30 秒" 参照)。
+#   fail-fast にする場合は上の行を削除し `: "${SPAWN_TIMEOUT_S:?…}"` に置換。
 if [[ -z "${SPAWN_TIMEOUT_S-}" ]]; then
     SPAWN_TIMEOUT_S=30
 fi
@@ -165,9 +168,11 @@ else
     python3 -c "
 import fcntl, subprocess, sys, os
 lock = open(os.environ['BRIDGE_INVENTORY'] + '.lock', 'w')
-fcntl.flock(lock, fcntl.LOCK_EX)
-ret = subprocess.run(['bash', '-c', '_do_inventory_locked'], env=os.environ)
-lock.close()
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    ret = subprocess.run(['bash', '-c', '_do_inventory_locked'], env=os.environ)
+finally:
+    lock.close()
 sys.exit(ret.returncode)
 "
 fi
