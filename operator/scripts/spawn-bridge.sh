@@ -92,8 +92,11 @@ nohup "${cmd[@]}" >> "$LOG" 2>&1 &
 PID=$!
 
 # listening on inbox を待つ (デフォルト 30 秒、SPAWN_TIMEOUT_S env で上書き可)
-_timeout="${SPAWN_TIMEOUT_S:-30}"
-if ! [[ "$_timeout" =~ ^[0-9]+$ ]]; then
+if [[ -z "${SPAWN_TIMEOUT_S-}" ]]; then
+    SPAWN_TIMEOUT_S=30
+fi
+_timeout="$SPAWN_TIMEOUT_S"
+if ! [[ "$_timeout" =~ ^[1-9][0-9]*$ ]]; then
     echo "error: SPAWN_TIMEOUT_S must be a positive integer (got: '$_timeout')" >&2
     exit 2
 fi
@@ -115,6 +118,7 @@ echo "$PID"
 
 # inventory 更新 (存在しない場合は自動生成)
 if [[ ! -f "$BRIDGE_INVENTORY" ]]; then
+    # dirname が "." を返す場合 (相対パス指定時) は mkdir -p は no-op でカレントディレクトリに作成
     mkdir -p "$(dirname "$BRIDGE_INVENTORY")"
     cat > "$BRIDGE_INVENTORY" <<'EOF'
 # bridge-inventory
