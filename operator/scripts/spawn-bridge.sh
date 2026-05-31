@@ -9,6 +9,9 @@
 #
 # inventory ファイル:
 #   BRIDGE_INVENTORY 環境変数 (未設定なら自動検出)
+#
+# タイムアウト:
+#   SPAWN_TIMEOUT_S 環境変数 (未設定なら 30 秒)
 
 set -euo pipefail
 
@@ -88,8 +91,17 @@ echo "starting @${user_handle} (type=${bridge_type}, workdir=${workdir}, log=${L
 nohup "${cmd[@]}" >> "$LOG" 2>&1 &
 PID=$!
 
-# listening on inbox を待つ (最大 15 秒)
-for i in $(seq 1 30); do
+# listening on inbox を待つ (デフォルト 30 秒、SPAWN_TIMEOUT_S env で上書き可)
+if [[ -z "${SPAWN_TIMEOUT_S-}" ]]; then
+    SPAWN_TIMEOUT_S=30
+fi
+_timeout="$SPAWN_TIMEOUT_S"
+if ! [[ "$_timeout" =~ ^[1-9][0-9]*$ ]]; then
+    echo "error: SPAWN_TIMEOUT_S must be a positive integer (got: '$_timeout')" >&2
+    exit 2
+fi
+_iter=$(( _timeout * 2 ))
+for i in $(seq 1 "$_iter"); do
     if grep -q "listening on inbox" "$LOG" 2>/dev/null; then
         break
     fi
@@ -104,13 +116,29 @@ fi
 echo "ok pid=${PID}" >&2
 echo "$PID"
 
-# inventory 更新
-if [[ -f "$BRIDGE_INVENTORY" ]]; then
-    NOW=$(date '+%Y-%m-%d %H:%M')
-    TENANT_LABEL="${tenant:-default}"
+# inventory 更新 (存在しない場合は自動生成)
+if [[ ! -f "$BRIDGE_INVENTORY" ]]; then
+    # dirname が "." を返す場合 (相対パス指定時) は mkdir -p は no-op でカレントディレクトリに作成
+    mkdir -p "$(dirname "$BRIDGE_INVENTORY")"
+    cat > "$BRIDGE_INVENTORY" <<'EOF'
+# bridge-inventory
 
-    sed -i.bak "/^| handle | tenant/a | \`@${user_handle}\` | \`${TENANT_LABEL}\` | \`${workdir}\` | \`${LOG}\` | — | ${PID} | ${NOW} | this session |" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
-    sed -i.bak "/^新しいエントリを上に追加/a - ${NOW} — **start** \`@${user_handle}\` (tenant=${TENANT_LABEL}, workdir=${workdir}, type=${bridge_type}) — pid=${PID}" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
+## Currently running
 
-    echo "inventory updated: $BRIDGE_INVENTORY" >&2
+| handle | tenant | workdir | log | notes | pid | started_at | session |
+|--------|--------|---------|-----|-------|-----|------------|---------|
+
+## Activity log
+
+新しいエントリを上に追加
+EOF
+    echo "inventory created: $BRIDGE_INVENTORY" >&2
 fi
+
+NOW=$(date '+%Y-%m-%d %H:%M')
+TENANT_LABEL="${tenant:-default}"
+
+sed -i.bak "/^| handle | tenant/a | \`@${user_handle}\` | \`${TENANT_LABEL}\` | \`${workdir}\` | \`${LOG}\` | — | ${PID} | ${NOW} | this session |" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
+sed -i.bak "/^新しいエントリを上に追加/a - ${NOW} — **start** \`@${user_handle}\` (tenant=${TENANT_LABEL}, workdir=${workdir}, type=${bridge_type}) — pid=${PID}" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
+
+echo "inventory updated: $BRIDGE_INVENTORY" >&2
