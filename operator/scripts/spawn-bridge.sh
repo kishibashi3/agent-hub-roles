@@ -10,6 +10,10 @@
 # inventory ファイル:
 #   BRIDGE_INVENTORY 環境変数 (未設定なら自動検出)
 #
+# ログ出力先:
+#   BRIDGE_LOG_DIR 環境変数 (未設定なら ~/.agent-hub/logs)
+#   実際のログファイル: $BRIDGE_LOG_DIR/<handle>/YYYYMMDD-HHMMSS.log
+#
 # タイムアウト:
 #   SPAWN_TIMEOUT_S 環境変数 (未設定なら 30 秒)
 
@@ -81,7 +85,13 @@ else
     fi
 fi
 
-LOG="/tmp/bridge-${user_handle}.log"
+# ログ出力先: $BRIDGE_LOG_DIR/<handle>/YYYYMMDD-HHMMSS.log
+# Policy #1 Option B: optional-with-documented-default (ヘッダ "未設定なら ~/.agent-hub/logs" 参照)
+if [[ -z "${BRIDGE_LOG_DIR-}" ]]; then
+    BRIDGE_LOG_DIR="$HOME/.agent-hub/logs"
+fi
+LOG="${BRIDGE_LOG_DIR}/${user_handle}/$(date +%Y%m%d-%H%M%S).log"
+mkdir -p "$(dirname "$LOG")"
 : > "$LOG"
 
 cmd=("$BINARY" --user "$user_handle" --workdir "$workdir")
