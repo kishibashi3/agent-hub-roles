@@ -92,6 +92,9 @@ nohup "${cmd[@]}" >> "$LOG" 2>&1 &
 PID=$!
 
 # listening on inbox を待つ (デフォルト 30 秒、SPAWN_TIMEOUT_S env で上書き可)
+# Policy #1 Option B: optional-with-documented-default
+#   未設定時は 30 秒を使う (ヘッダ "未設定なら 30 秒" 参照)。
+#   fail-fast にする場合は上の行を削除し `: "${SPAWN_TIMEOUT_S:?…}"` に置換。
 if [[ -z "${SPAWN_TIMEOUT_S-}" ]]; then
     SPAWN_TIMEOUT_S=30
 fi
@@ -116,11 +119,22 @@ fi
 echo "ok pid=${PID}" >&2
 echo "$PID"
 
-# inventory 更新 (存在しない場合は自動生成)
-if [[ ! -f "$BRIDGE_INVENTORY" ]]; then
-    # dirname が "." を返す場合 (相対パス指定時) は mkdir -p は no-op でカレントディレクトリに作成
-    mkdir -p "$(dirname "$BRIDGE_INVENTORY")"
-    cat > "$BRIDGE_INVENTORY" <<'EOF'
+NOW=$(date '+%Y-%m-%d %H:%M')
+TENANT_LABEL="${tenant:-default}"
+
+# --- race-safe inventory 書き込み (flock → Python fcntl フォールバック) ---
+#
+# 並列 spawn 時に複数プロセスが同一 inventory ファイルへ sed -i で同時書き込みすると
+# 行が欠落・破損する race condition が生じる (issue #10)。
+# flock(1) が使えない環境 (macOS デフォルト等) は python3 fcntl にフォールバック。
+LOCK_FILE="${BRIDGE_INVENTORY}.lock"
+
+_do_inventory_locked() {
+    # ファイル不在なら初期化 (ロック内で実行し多重作成を防ぐ)
+    if [[ ! -f "$BRIDGE_INVENTORY" ]]; then
+        # dirname が "." を返す場合 (相対パス指定時) は mkdir -p は no-op でカレントディレクトリに作成
+        mkdir -p "$(dirname "$BRIDGE_INVENTORY")"
+        cat > "$BRIDGE_INVENTORY" <<'INVEOF'
 # bridge-inventory
 
 ## Currently running
@@ -131,14 +145,36 @@ if [[ ! -f "$BRIDGE_INVENTORY" ]]; then
 ## Activity log
 
 新しいエントリを上に追加
-EOF
-    echo "inventory created: $BRIDGE_INVENTORY" >&2
+INVEOF
+        echo "inventory created: $BRIDGE_INVENTORY" >&2
+    fi
+
+    sed -i.bak "/^| handle | tenant/a | \`@${user_handle}\` | \`${TENANT_LABEL}\` | \`${workdir}\` | \`${LOG}\` | — | ${PID} | ${NOW} | this session |" "$BRIDGE_INVENTORY" \
+        && rm -f "${BRIDGE_INVENTORY}.bak"
+    sed -i.bak "/^新しいエントリを上に追加/a - ${NOW} — **start** \`@${user_handle}\` (tenant=${TENANT_LABEL}, workdir=${workdir}, type=${bridge_type}) — pid=${PID}" "$BRIDGE_INVENTORY" \
+        && rm -f "${BRIDGE_INVENTORY}.bak"
+}
+
+if command -v flock &>/dev/null; then
+    # flock(1) 利用 (Linux util-linux / macOS + Homebrew coreutils)
+    (
+        flock -x 200
+        _do_inventory_locked
+    ) 200>"$LOCK_FILE"
+else
+    # Python fcntl フォールバック (macOS 標準搭載 / その他 POSIX)
+    export BRIDGE_INVENTORY NOW TENANT_LABEL user_handle workdir LOG PID bridge_type
+    export -f _do_inventory_locked
+    python3 -c "
+import fcntl, subprocess, sys, os
+lock = open(os.environ['BRIDGE_INVENTORY'] + '.lock', 'w')
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    ret = subprocess.run(['bash', '-c', '_do_inventory_locked'], env=os.environ)
+    sys.exit(ret.returncode)
+finally:
+    lock.close()
+"
 fi
-
-NOW=$(date '+%Y-%m-%d %H:%M')
-TENANT_LABEL="${tenant:-default}"
-
-sed -i.bak "/^| handle | tenant/a | \`@${user_handle}\` | \`${TENANT_LABEL}\` | \`${workdir}\` | \`${LOG}\` | — | ${PID} | ${NOW} | this session |" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
-sed -i.bak "/^新しいエントリを上に追加/a - ${NOW} — **start** \`@${user_handle}\` (tenant=${TENANT_LABEL}, workdir=${workdir}, type=${bridge_type}) — pid=${PID}" "$BRIDGE_INVENTORY" && rm -f "${BRIDGE_INVENTORY}.bak"
 
 echo "inventory updated: $BRIDGE_INVENTORY" >&2
