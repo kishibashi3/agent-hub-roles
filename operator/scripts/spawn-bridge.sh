@@ -171,9 +171,9 @@ lock = open(os.environ['BRIDGE_INVENTORY'] + '.lock', 'w')
 try:
     fcntl.flock(lock, fcntl.LOCK_EX)
     ret = subprocess.run(['bash', '-c', '_do_inventory_locked'], env=os.environ)
+    sys.exit(ret.returncode)
 finally:
     lock.close()
-sys.exit(ret.returncode)
 "
 fi
 
