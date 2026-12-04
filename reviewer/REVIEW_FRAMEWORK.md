@@ -11,7 +11,7 @@ issue: [kishibashi3/agent-hub-reviewer#1](https://github.com/kishibashi3/agent-h
 
 ## 0. なぜ framework が必要か
 
-reviewer は agent-hub ecosystem 専属ではない (= `~/app/ntv/backend`, `~/app/ntv/agents` 等の業務 project、将来は外部 project の review も視野)。
+reviewer は agent-hub ecosystem 専属ではない (= `~/app/b/backend`, `~/app/b/agents` 等の業務 project、将来は外部 project の review も視野)。
 PR ごとに適用観点が異なるため、**「全観点 × 全 PR」をなぞる方式は破綻** する。**「この PR にどの観点が当たるか」を先に決める仕組み** が要る。
 
 軸を 1 つも引かない reviewer は:
@@ -138,9 +138,9 @@ PR の属性から **0 件 ~ 複数件** を選んで適用。中身は遭遇時
 | code | ecosystem | 出典ファイル | 状態 |
 |------|-----------|--------------|------|
 | C.agent-hub | agent-hub ecosystem (server + bridges + clients + plugin) | [`REVIEW_CRITERIA.md`](./REVIEW_CRITERIA.md) | ✅ 充実 (C1-C4 / H1-H6 / M1-M6 / L1-L5、commit `392b2ed` 時点) |
-| C.ntv.backend | NTV backend | (未作成、空箱) | 🔲 後日 |
-| C.ntv.agents | NTV agents | (未作成、空箱) | 🔲 後日 |
-| C.ntv.agent-probe | NTV agent-probe | (未作成、空箱) | 🔲 後日 |
+| C.org-b.backend | org-b backend | (未作成、空箱) | 🔲 後日 |
+| C.org-b.agents | org-b agents | (未作成、空箱) | 🔲 後日 |
+| C.org-b.agent-probe | org-b agent-probe | (未作成、空箱) | 🔲 後日 |
 
 ecosystem 固有観点は **「対象 project がどれか」** で 1 対 1 で決まる (= 軸選択フロー対象外、`§2.0` で別途決定)。
 
@@ -156,8 +156,8 @@ PR の repo / path から ecosystem を決定。複数 ecosystem を跨ぐ PR �
 
 ```
 repo path contains  "agent-hub"        → C.agent-hub
-repo path contains  "ntv/backend"      → C.ntv.backend (空箱)
-repo path contains  "ntv/agents"       → C.ntv.agents (空箱)
+repo path contains  "/b/backend"       → C.org-b.backend (空箱)
+repo path contains  "/b/agents"        → C.org-b.agents (空箱)
 それ以外                                 → C 段なし (= A + B のみ)
 ```
 
@@ -248,10 +248,10 @@ issue 趣旨「中身は空箱でOK、まず構造」を踏まえ、埋める順
 2. **A 段** (Universal) の中身を逐次埋める (= 最汎用、再利用効くため最優先)
    - 特に `A5 Breaking change 評価` は既存 `REVIEW_CRITERIA.md §breaking change` を抜粋して移植
 3. **B2** (Language) を埋める (= 当面 review 対象の Python / TS / Go を先に)
-4. **B3 / B6** を埋める (= 業務 ntv 系で頻出予測)
+4. **B3 / B6** を埋める (= 業務 org-b 系で頻出予測)
 5. **B1** (Platform) は遭遇したら追加 (= AWS / GCP のどちらか先になりがち)
 6. **B4 / B5 / B7** は遭遇ベース
-7. **C.ntv.*** は対応 project の review 着手時に作る
+7. **C.org-b.*** は対応 project の review 着手時に作る
 
 各箱を埋める **trigger**:
 - (a) review でその観点が必要になった、かつ中身が空だった
