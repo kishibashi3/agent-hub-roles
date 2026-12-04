@@ -21,13 +21,13 @@
 - `claude` 起動時に自動適用 (session 再起動が必要)
 - 親ディレクトリに置くとサブディレクトリ全体に適用される
 
-### 例: ntv 配下を別キーにする
+### 例: org-b 配下を別キーにする
 
 ```
-app/private/ntv/.claude/settings.local.json
+app/private/b/.claude/settings.local.json
 ```
 
-これで `ntv/` 以下のすべてのプロジェクトが NTV のキーを使う。
+これで `b/` 以下のすべてのプロジェクトが org-b のキーを使う。
 
 ## 優先順位
 
