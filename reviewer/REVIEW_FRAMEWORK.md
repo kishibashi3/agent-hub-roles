@@ -156,8 +156,8 @@ PR の repo / path から ecosystem を決定。複数 ecosystem を跨ぐ PR �
 
 ```
 repo path contains  "agent-hub"        → C.agent-hub
-repo path contains  "b/backend"        → C.org-b.backend (空箱)
-repo path contains  "b/agents"         → C.org-b.agents (空箱)
+repo path contains  "/b/backend"       → C.org-b.backend (空箱)
+repo path contains  "/b/agents"        → C.org-b.agents (空箱)
 それ以外                                 → C 段なし (= A + B のみ)
 ```
 
